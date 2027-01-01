@@ -15,6 +15,7 @@ USER_IOS_MAX = (15, 8, 8)
 
 LC_LOAD_DYLIB = 0xC
 LC_ID_DYLIB = 0xD
+LC_DYSYMTAB = 0xB
 LC_BUILD_VERSION = 0x32
 MH_DYLIB = 6
 CPU_TYPE_ARM64 = 0x0100000C
@@ -68,6 +69,7 @@ def parse_macho(data):
     dependencies = []
     rpaths = []
     symtab = None
+    dysymtab = None
 
     for cmd, off, size in commands:
         if cmd == LC_BUILD_VERSION:
@@ -86,6 +88,11 @@ def parse_macho(data):
         elif cmd == 0x2:  # LC_SYMTAB
             symoff, nsyms, stroff, strsize = struct.unpack_from("<IIII", data, off + 8)
             symtab = (symoff, nsyms, stroff, strsize)
+        elif cmd == LC_DYSYMTAB:
+            _, _, _, _, first_undefined, undefined_count = struct.unpack_from(
+                "<IIIIII", data, off + 8
+            )
+            dysymtab = (first_undefined, undefined_count)
 
     if platform != PLATFORM_IOS:
         fail(f"binary platform is {platform}, expected iOS ({PLATFORM_IOS})")
@@ -95,8 +102,8 @@ def parse_macho(data):
         fail(f"unexpected dylib install name: {install_name!r}")
     if "@rpath/Geode.ios.dylib" not in dependencies:
         fail("Geode.ios.dylib dependency is missing")
-    if symtab is None:
-        fail("Mach-O symbol table is missing")
+    if symtab is None or dysymtab is None:
+        fail("Mach-O symbol tables are missing")
 
     symoff, nsyms, stroff, strsize = symtab
     if stroff + strsize > len(data) or symoff + nsyms * 16 > len(data):
@@ -107,7 +114,8 @@ def parse_macho(data):
         string_index, n_type, n_sect, n_desc, n_value = struct.unpack_from(
             "<IBBHQ", data, symoff + index * 16
         )
-        if string_index >= len(strings) or not (n_type & 0x01):
+        # N_EXT plus a non-UNDF type means this is a defined external symbol.
+        if string_index >= len(strings) or not (n_type & 0x01) or (n_type & 0x0E) == 0:
             continue
         name = read_c_string(strings, string_index, len(strings))
         if name:
@@ -115,10 +123,31 @@ def parse_macho(data):
     if "_geodeImplicitEntry" not in exported:
         fail("Geode entrypoint _geodeImplicitEntry is not exported")
 
+    first_undefined, undefined_count = dysymtab
+    if first_undefined + undefined_count > nsyms:
+        fail("Mach-O undefined-symbol table is out of bounds")
+    undefined = []
+    for index in range(first_undefined, first_undefined + undefined_count):
+        string_index, n_type, n_sect, n_desc, n_value = struct.unpack_from(
+            "<IBBHQ", data, symoff + index * 16
+        )
+        if string_index >= len(strings) or not (n_type & 0x01) or (n_type & 0x0E) != 0:
+            continue
+        name = read_c_string(strings, string_index, len(strings))
+        if name:
+            undefined.append(name)
+
+    # The 2.2091 iOS bindings do not define dispatchKeyboardMSG for
+    # CCKeyboardDispatcher. Leaving that symbol imported makes dlopen fail.
+    bad_keyboard_symbols = [name for name in undefined if "dispatchKeyboardMSG" in name]
+    if bad_keyboard_symbols:
+        fail("unsupported iOS keyboard-dispatcher imports remain: " + ", ".join(bad_keyboard_symbols))
+
     return {
         "minos": ".".join(map(str, minos)),
         "install_name": install_name,
         "dependencies": dependencies,
+        "undefined_count": len(undefined),
         "rpaths": rpaths,
         "size": len(data),
     }
@@ -152,6 +181,7 @@ def main():
     print(f"  Install name: {report['install_name']}")
     print(f"  Geode dependency: present")
     print(f"  Entrypoint: exported")
+    print(f"  Undefined imports: {report['undefined_count']} (unsupported keyboard hook absent)")
     for path in report["rpaths"]:
         print(f"  RPATH: {path}")
 
