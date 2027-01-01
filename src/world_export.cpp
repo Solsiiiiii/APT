@@ -186,7 +186,19 @@ namespace ap {
         sp.channel = settings->m_targetChannel;
         sp.resetCamera = settings->m_resetCamera;
         float const t = pl->timeForPos(cocos2d::CCPoint(w.startX, 0.f), sp.order, sp.channel, false, 0);
+#ifdef GEODE_IS_IOS
+        // Replaying a long Start Position pre-roll through live PlayLayer methods can
+        // execute hundreds of thousands of steps on the main thread. Keep level entry
+        // responsive on older iPads; long pre-rolls are deliberately approximated.
+        constexpr float kMaxIOSStartPosPreRoll = 5.f;
+        float const loadTime = std::min(t, kMaxIOSStartPosPreRoll);
+        if (t > kMaxIOSStartPosPreRoll) {
+            Log::printf("export: iOS Start Position pre-roll capped from {:.2f}s to {:.2f}s to avoid blocking level load",
+                        t, kMaxIOSStartPosPreRoll);
+        }
+#else
         float const loadTime = t <= 3600.f ? t : 3600.f;  // GD: loadUpToPosition
+#endif
         sp.loadTime = loadTime;
         int const iters = static_cast<int>(std::ceil(loadTime / 0.016666668f) + 1.f);
         int const savedChannel = pl->m_gameState.m_rotateChannel;
