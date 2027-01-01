@@ -324,9 +324,10 @@ namespace ap {
         if (!pl) return;
 
 #ifdef GEODE_IS_IOS
-        // Do not export the entire level automatically from setupHasCompleted.
-        // On older iPads, even the live-object snapshot is expensive enough to
-        // stall level entry. Build only after the user explicitly starts APT.
+        // Exporting every live GameObject on the render thread freezes older
+        // devices. Keep the PlayLayer alive and snapshot it on a utility thread;
+        // the game data is read-only during export, and all simulator processing
+        // remains detached from Cocos/UI work.
         if (!m_iosBuildRequested) {
             setStatus("Auto Pathing Tool: level loaded. Start Live or Offline to prepare it.");
             return;
@@ -336,93 +337,74 @@ namespace ap {
         Engine::s_simResetDraws = -1;
         Engine::s_simResetTotalTime = 0.0;
         setStatus("Auto Pathing Tool: preparing level data...");
-        Loader::get()->queueInMainThread([this, pl] {
-            if (m_layer != pl || PlayLayer::get() != pl) return;
-
+        std::thread([this, layerRef = geode::Ref<PlayLayer>(pl)]() mutable {
+#ifdef GEODE_IS_IOS
+            pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0);
+#endif
+            PlayLayer* const layer = layerRef.data();
             auto const start = std::chrono::steady_clock::now();
             std::shared_ptr<sim::World> world;
+            std::string error;
             try {
-                world = std::make_shared<sim::World>(buildWorld(pl, false));
+                world = std::make_shared<sim::World>(buildWorld(layer, false));
+                world->camUnk322a = false;
+                world->startLastMaxPortalY = layer->m_gameState.m_maxPortalY;
+                world->tpRngKnown = false;
+                processWorld(*world);
             } catch (std::exception const& e) {
-                m_iosBuildInProgress = false;
-                m_iosPendingLive = false;
-                m_iosPendingOffline = false;
-                Log::printf("iOS world export failed: {}", e.what());
-                setStatus("Auto Pathing Tool: level export failed.");
-                return;
+                error = e.what();
             } catch (...) {
-                m_iosBuildInProgress = false;
-                m_iosPendingLive = false;
-                m_iosPendingOffline = false;
-                Log::print("iOS world export failed with an unknown exception.");
-                setStatus("Auto Pathing Tool: level export failed.");
-                return;
+                error = "unknown exception";
             }
 
-            world->camUnk322a = false;
-            world->startLastMaxPortalY = pl->m_gameState.m_maxPortalY;
-            world->tpRngKnown = false;
-            m_world = world;
-
-            {
-                std::lock_guard<std::mutex> lock(m_startMx);
-                m_haveStart = false;
-                if (pl->m_player1 && !pl->m_isPracticeMode) {
-                    auto const pos = pl->m_player1->getPosition();
-                    if (pos.x >= -100.f && pos.x <= world->length && pos.y >= 0.f &&
-                        pos.y <= std::max(3000.f, world->maxGameplayY + 300.f)) {
-                        m_startX = pos.x;
-                        m_startY = pos.y;
-                        m_haveStart = true;
-                    }
-                }
-                m_p1l = {};
-                m_p2l = {};
-                if (pl->m_player1) readLeft(pl->m_player1, m_p1l);
-                if (pl->m_player2) readLeft(pl->m_player2, m_p2l);
-                if (pl->m_player1) {
-                    auto const pos = pl->m_player1->getPosition();
-                    m_startX = pos.x;
-                    m_startY = pos.y;
-                }
-            }
-
-            std::thread([this, pl, world, start] {
-#ifdef GEODE_IS_IOS
-                // Keep simulator indexing below the game's rendering/input work.
-                pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0);
-#endif
-                std::string error;
-                try {
-                    processWorld(*world);
-                } catch (std::exception const& e) {
-                    error = e.what();
-                } catch (...) {
-                    error = "unknown exception";
-                }
-
-                double const buildMs =
-                        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-                Loader::get()->queueInMainThread([this, pl, world, error = std::move(error), buildMs] {
-                    if (m_layer != pl || PlayLayer::get() != pl || m_world != world) return;
-                    if (!error.empty()) {
+            double const buildMs =
+                    std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            Loader::get()->queueInMainThread(
+                [this, layerRef = std::move(layerRef), world, error = std::move(error), buildMs]() mutable {
+                    PlayLayer* const pl = layerRef.data();
+                    if (m_layer != pl || PlayLayer::get() != pl) return;
+                    if (!error.empty() || !world) {
                         m_iosBuildInProgress = false;
                         m_iosPendingLive = false;
                         m_iosPendingOffline = false;
-                        Log::printf("iOS simulator indexing failed: {}", error);
+                        Log::printf("iOS world export/indexing failed: {}", error.empty() ? "no world returned" : error);
                         m_hasWorld = false;
-                        setStatus("Auto Pathing Tool: simulator indexing failed.");
+                        setStatus("Auto Pathing Tool: level export failed.");
                         return;
                     }
 
                     finalizeWorld(pl, *world);
                     world->useModFrames(sim::kModCadence);
+                    m_world = world;
                     m_optGroups = world->kfOptGroups;
                     m_optSync = !m_optGroups.empty();
                     m_hasWorld = !world->objs.empty();
 
+                    {
+                        std::lock_guard<std::mutex> lock(m_startMx);
+                        m_haveStart = false;
+                        if (pl->m_player1 && !pl->m_isPracticeMode) {
+                            auto const pos = pl->m_player1->getPosition();
+                            if (pos.x >= -100.f && pos.x <= world->length && pos.y >= 0.f &&
+                                pos.y <= std::max(3000.f, world->maxGameplayY + 300.f)) {
+                                m_startX = pos.x;
+                                m_startY = pos.y;
+                                m_haveStart = true;
+                            }
+                        }
+                        m_p1l = {};
+                        m_p2l = {};
+                        if (pl->m_player1) readLeft(pl->m_player1, m_p1l);
+                        if (pl->m_player2) readLeft(pl->m_player2, m_p2l);
+                        if (pl->m_player1) {
+                            auto const pos = pl->m_player1->getPosition();
+                            m_startX = pos.x;
+                            m_startY = pos.y;
+                        }
+                    }
+
                     Log::printf(
-                            "simulator: iOS world ready, {} objects, {:.1f} ms (length {:.0f}, start {:.1f},{:.1f}, maxY {:.0f})",
+                            "simulator: iOS background snapshot ready, {} objects, {:.1f} ms (length {:.0f}, start {:.1f},{:.1f}, maxY {:.0f})",
                             world->objs.size(), buildMs, world->length, world->startX, world->startY,
                             world->maxGameplayY);
                     size_t triggerCount = 0;
@@ -439,7 +421,7 @@ namespace ap {
                         Log::printf("triggers: camera not simulated (ignored) - {}", text);
                     for (auto const& text : world->approximations)
                         Log::printf("triggers: approximation - {}", text);
-                    m_hasWorld = !world->objs.empty();
+
                     m_iosBuildInProgress = false;
                     bool const runLive = m_iosPendingLive;
                     bool const runOffline = m_iosPendingOffline;
@@ -450,8 +432,7 @@ namespace ap {
                     if (m_hasWorld && runLive) startLive(pl);
                     else if (m_hasWorld && runOffline) startOffline(pl);
                 });
-            }).detach();
-        });
+        }).detach();
         return;
 #else
         auto start = std::chrono::steady_clock::now();
