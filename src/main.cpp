@@ -355,7 +355,9 @@ void resetLevel() {
     bool const controlledReset = engine.playing() || SimPlanner::get().phase() == SimPlanner::Phase::Live;
     if (m_startPosObject && (controlledReset || ap::InputRecorder::get().enabled() || ap::Recorder::get().enabled())) {
         if (m_checkpointsDict) m_checkpointsDict->removeAllObjects();
+#ifndef GEODE_IS_IOS
         if (controlledReset) m_gameState.m_totalTime = 0.0;
+#endif
     }
     engine.onPreResetLevel(this);
     SimPlanner::get().onPreRealReset(this);
