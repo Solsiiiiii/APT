@@ -1,13 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-if (CMAKE_SYSTEM_NAME STREQUAL "iOS")
-    # ld64.lld currently fails to coalesce hidden inline thread_local
-    # initialization symbols emitted by the simulator translation units.
-    set(CMAKE_CXX_VISIBILITY_PRESET default)
-else()
-    set(CMAKE_CXX_VISIBILITY_PRESET hidden)
-endif()
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
 project(AutoPathingTool VERSION 1.1.0)
 
