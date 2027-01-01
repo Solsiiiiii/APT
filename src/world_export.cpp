@@ -186,15 +186,17 @@ namespace ap {
         sp.channel = settings->m_targetChannel;
         sp.resetCamera = settings->m_resetCamera;
 #ifdef GEODE_IS_IOS
-        // Do not run PlayLayer's trigger/time simulation while entering a level.
-        // On older iPads this can stall the render thread and it is not required
-        // for the normal level snapshot. StartPos trigger pre-roll is approximated.
-        float const loadTime = 0.f;
-        Log::print("export: iOS Start Position pre-roll skipped to keep level entry responsive");
+        // Never run PlayLayer's StartPos simulation during the iOS snapshot.
+        // This function can be called from the background exporter, so only
+        // publish the static starting position and avoid mutating live game state.
+        sp.loadTime = 0.f;
+        sp.path = {w.startX, w.startY, 0.f};
+        Log::print("export: iOS Start Position pre-roll skipped");
+        return;
 #else
         float const t = pl->timeForPos(cocos2d::CCPoint(w.startX, 0.f), sp.order, sp.channel, false, 0);
-        float const loadTime = t <= 3600.f ? t : 3600.f;  // GD: loadUpToPosition
-#endif        sp.loadTime = loadTime;
+        float const loadTime = t <= 3600.f ? t : 3600.f;
+        sp.loadTime = loadTime;
         int const iters = static_cast<int>(std::ceil(loadTime / 0.016666668f) + 1.f);
         int const savedChannel = pl->m_gameState.m_rotateChannel;
         pl->resetSPTriggered();
@@ -213,6 +215,7 @@ namespace ap {
         pl->m_gameState.m_rotateChannel = savedChannel;
         Log::printf("export: start position at x {:.1f}, y {:.1f}: {:.2f} s of triggers before it ({} steps)", w.startX,
                     w.startY, loadTime, iters);
+#endif
     }
 
     //copies everything the sim needs from the loaded level
