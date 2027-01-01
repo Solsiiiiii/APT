@@ -351,6 +351,13 @@ namespace ap {
         }
         int draws = -1;
         double resetTotalTime = 0.0;
+#ifndef GEODE_IS_IOS
+        // Desktop builds precompute the simulator's reset RNG alignment here.
+        // On iOS this runs synchronously from PlayLayer::setupHasCompleted
+        // (the worker is immediately joined), which can stall level startup
+        // on older devices, especially for levels with large start-position
+        // trigger loads. The live engine can derive the reset draw count from
+        // the real game state when it is first used, so keep the safe fallback.
         if (m_hasWorld) {
             std::thread([this, &draws, &resetTotalTime] {
                 sim::Game const g = freshGame();
@@ -358,6 +365,11 @@ namespace ap {
                 resetTotalTime = g.time2;
             }).join();
         }
+#else
+        if (m_hasWorld) {
+            Log::print("iOS: deferred simulator reset-RNG precomputation to avoid blocking level startup.");
+        }
+#endif
         Engine::s_simResetDraws = draws;
         Engine::s_simResetTotalTime = resetTotalTime;
         if (pl->m_player1) {
