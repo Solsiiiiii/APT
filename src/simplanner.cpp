@@ -12,6 +12,10 @@
 #include <cmath>
 #include <filesystem>
 #include <limits>
+#ifdef GEODE_IS_IOS
+#include <pthread.h>
+#include <sys/qos.h>
+#endif
 #include "paths.hpp"
 
 using namespace geode::prelude;
@@ -373,6 +377,10 @@ namespace ap {
             }
 
             std::thread([this, pl, world, start] {
+#ifdef GEODE_IS_IOS
+                // Keep simulator indexing below the game's rendering/input work.
+                pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0);
+#endif
                 std::string error;
                 try {
                     processWorld(*world);
