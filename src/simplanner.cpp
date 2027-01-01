@@ -364,7 +364,7 @@ namespace ap {
             double const buildMs =
                     std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
             Loader::get()->queueInMainThread(
-                [this, layerRef = std::move(layerRef), world, error = std::move(error), buildMs]() mutable {
+                [this, layerRef = std::move(layerRef), world, error = std::move(error), buildMs, pausedForExport]() mutable {
                     PlayLayer* const pl = layerRef.data();
                     if (m_layer != pl || PlayLayer::get() != pl) return;
                     if (pausedForExport && pl->m_isPaused) pl->resume();
