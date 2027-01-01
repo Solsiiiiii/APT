@@ -84,6 +84,12 @@ namespace ap {
         int m_liveAttempts = -1;
         bool m_persistFrozen = false;
         bool m_hasWorld = false;
+#ifdef GEODE_IS_IOS
+        bool m_iosBuildRequested = false;
+        bool m_iosBuildInProgress = false;
+        bool m_iosPendingLive = false;
+        bool m_iosPendingOffline = false;
+#endif
         float m_startX = 0;
         float m_startY = 105.f;
         bool m_haveStart = false;
