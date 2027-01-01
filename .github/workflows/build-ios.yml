@@ -21,4 +21,5 @@ jobs:
           bindings: geode-sdk/bindings
           bindings-ref: 0458ad657dd4ff7ba5c9da85dee38c6fc82dc1ed
           build-config: Release
+          use-lto: false
           upload: true
