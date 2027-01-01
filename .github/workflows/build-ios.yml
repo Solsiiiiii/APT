@@ -1,0 +1,24 @@
+name: Build APT for iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ios-port-2.2091
+
+jobs:
+  build-ios:
+    name: iOS (Geometry Dash 2.2091)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build iOS mod
+        uses: geode-sdk/build-geode-mod-docker@v1
+        with:
+          target: ios
+          sdk: 6.1.0
+          bindings: geode-sdk/bindings
+          bindings-ref: 0458ad657dd4ff7ba5c9da85dee38c6fc82dc1ed
+          build-config: Release
+          upload: true
