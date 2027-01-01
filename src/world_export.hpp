@@ -10,7 +10,9 @@
 
 namespace ap {
 
-    sim::World buildWorld(PlayLayer* pl);
+    sim::World buildWorld(PlayLayer* pl, bool process = true);
+    void processWorld(sim::World& world);
+    void finalizeWorld(PlayLayer* pl, sim::World& world);
 
     void applyAreaRandom(PlayLayer* pl);
     void forgetAreaRandom();
