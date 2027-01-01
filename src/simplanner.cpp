@@ -345,41 +345,85 @@ namespace ap {
         // the detached worker below touches only sim::World.
         auto const snapshotStart = std::chrono::steady_clock::now();
         std::shared_ptr<sim::World> world;
-        std::string error;
+        std::string snapshotError;
         try {
-            world = std::make_shared<sim::World>(buildWorld(pl, false));
+            world = std::make_shared<sim::World>(beginWorldSnapshot(pl));
+            world->objs.reserve(static_cast<size_t>(pl->m_objects ? pl->m_objects->count() : 0));
             world->camUnk322a = false;
             world->startLastMaxPortalY = pl->m_gameState.m_maxPortalY;
             world->tpRngKnown = false;
-            if (!world || world->objs.empty()) error = "level snapshot contained zero objects";
+            if (!pl->m_objects || pl->m_objects->count() == 0) snapshotError = "level contains zero objects";
         } catch (std::exception const& e) {
-            error = e.what();
+            snapshotError = e.what();
         } catch (...) {
-            error = "unknown exception while copying level objects";
+            snapshotError = "unknown exception while initializing level snapshot";
         }
-        double const snapshotMs =
-            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - snapshotStart).count();
-
-        // The expensive indexing phase uses only detached simulator data.
-        // Resume the actual game now instead of keeping the whole level paused
-        // until the worker finishes. This prevents long trigger analysis from
-        // looking like a frozen game on older iOS devices.
-        if (pausedForBuild && pl->m_isPaused) pl->resume();
-        pausedForBuild = false;
-
-        if (!error.empty() || !world) {
+        if (!snapshotError.empty() || !world) {
+            if (pausedForBuild && pl->m_isPaused) pl->resume();
             m_iosBuildInProgress = false;
             m_iosPendingLive = false;
             m_iosPendingOffline = false;
             m_hasWorld = false;
-            Log::printf("iOS main-thread world snapshot failed: {}", error.empty() ? "no world returned" : error);
             setStatus(fmt::format("Auto Pathing Tool: level preparation failed ({})",
-                                  error.empty() ? "no world returned" : error));
+                                  snapshotError.empty() ? "no world returned" : snapshotError));
+            Log::printf("iOS snapshot initialization failed: {}", snapshotError);
             return;
         }
 
-        setStatus(fmt::format("Auto Pathing Tool: indexing {} level objects...", world->objs.size()));
-        std::thread([this, layerRef = geode::Ref<PlayLayer>(pl), world, snapshotMs, pausedForBuild]() mutable {
+        // Copy only a small batch of live GD objects per main-thread turn.
+        // This keeps every Cocos/GameObject read on the game thread without
+        // monopolizing a frame on the iPad Air 2.
+        size_t const objectCount = static_cast<size_t>(pl->m_objects->count());
+        auto nextObject = std::make_shared<size_t>(0);
+        auto snapshotStep = std::make_shared<std::function<void()>>();
+        *snapshotStep = [this, layerRef = geode::Ref<PlayLayer>(pl), world, nextObject,
+                         snapshotStep, snapshotStart, pausedForBuild]() mutable {
+            PlayLayer* const current = layerRef.data();
+            if (!current || current != PlayLayer::get() || m_layer != current) {
+                if (current && pausedForBuild && current->m_isPaused) current->resume();
+                m_iosBuildInProgress = false;
+                m_iosPendingLive = false;
+                m_iosPendingOffline = false;
+                *snapshotStep = nullptr;
+                return;
+            }
+
+            std::string error;
+            try {
+                size_t const end = std::min(*nextObject + size_t{48}, static_cast<size_t>(current->m_objects->count()));
+                appendWorldSnapshotChunk(current, *world, *nextObject, end);
+                *nextObject = end;
+                if (*nextObject < static_cast<size_t>(current->m_objects->count())) {
+                    if ((*nextObject % 384) < 48)
+                        setStatus(fmt::format("Auto Pathing Tool: copying level objects... {}/{}",
+                                              *nextObject, current->m_objects->count()));
+                    Loader::get()->queueInMainThread([snapshotStep] { if (*snapshotStep) (*snapshotStep)(); });
+                    return;
+                }
+                finishWorldSnapshot(current, *world);
+            } catch (std::exception const& e) {
+                error = e.what();
+            } catch (...) {
+                error = "unknown exception while copying level objects";
+            }
+
+            if (pausedForBuild && current->m_isPaused) current->resume();
+            double const snapshotMs =
+                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - snapshotStart).count();
+            if (!error.empty() || world->objs.empty()) {
+                m_iosBuildInProgress = false;
+                m_iosPendingLive = false;
+                m_iosPendingOffline = false;
+                m_hasWorld = false;
+                Log::printf("iOS chunked world snapshot failed: {}", error.empty() ? "snapshot contained zero objects" : error);
+                setStatus(fmt::format("Auto Pathing Tool: level preparation failed ({})",
+                                      error.empty() ? "snapshot contained zero objects" : error));
+                *snapshotStep = nullptr;
+                return;
+            }
+
+            setStatus(fmt::format("Auto Pathing Tool: indexing {} level objects...", world->objs.size()));
+            std::thread([this, layerRef = geode::Ref<PlayLayer>(pl), world, snapshotMs, pausedForBuild]() mutable {
 #ifdef GEODE_IS_IOS
             pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0);
 #endif
@@ -476,7 +520,11 @@ namespace ap {
                         if (!startOffline(current)) setStatus("Auto Pathing Tool: Offline could not start.");
                     }
                 });
-        }).detach();
+            }).detach();
+            *snapshotStep = nullptr;
+        };
+        Loader::get()->queueInMainThread([snapshotStep] { if (*snapshotStep) (*snapshotStep)(); });
+        return;
         return;
 #else
         auto start = std::chrono::steady_clock::now();
