@@ -816,6 +816,10 @@ namespace ap::actions {
     }
 }
 
+#ifndef GEODE_IS_IOS
+// dispatchKeyboardMSG has no iOS address in the 2.2091 bindings. Registering
+// this hook on iOS produces an invalid hook target; the iOS build uses
+// KeyboardInputEvent below for any supported hardware-keyboard input instead.
 class $modify(APKeyboardDispatcher, CCKeyboardDispatcher){
     // handles the mod keys, and the path editor keys while it is open
     bool dispatchKeyboardMSG(enumKeyCodes key, bool down, bool repeat, double timestamp){auto& editor = ap::Editor::get();
@@ -827,6 +831,7 @@ class $modify(APKeyboardDispatcher, CCKeyboardDispatcher){
     return CCKeyboardDispatcher::dispatchKeyboardMSG(key, down, repeat, timestamp);
     }
 };
+#endif
 
 // builds the settings menu entries once the game has loaded
 $on_game(Loaded) {
