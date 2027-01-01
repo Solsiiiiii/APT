@@ -503,6 +503,9 @@ namespace {
 }
 
 class $modify(APPlayerObject, PlayerObject){
+// The iOS bindings do not expose updateDashArt, so this visual-state
+// synchronization hook is only available on platforms with that binding.
+#ifndef GEODE_IS_IOS
 // dash start: the game sets the icon rotation to 0 here, so save it first
 void updateDashArt(){
     PlayerObject::updateDashArt();
@@ -513,6 +516,7 @@ void updateDashArt(){
         }
     }
 }
+#endif
 
 // dash end: the game reads the icon rotation here, so set it to the simulator's value first
 void stopDashing() {
