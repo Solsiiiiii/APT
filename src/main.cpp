@@ -186,10 +186,14 @@ namespace {
             Notification::create("Auto Pathing Tool: platformer levels are not supported", NotificationIcon::Error)->show();
             return;
         }
+#ifndef GEODE_IS_IOS
         if (!planner.hasWorld()) {
             Notification::create("Auto Pathing Tool: this level could not be loaded into the simulator", NotificationIcon::Error)->show();
             return;
         }
+#endif
+        // On iOS, world export is intentionally deferred until the user starts
+        // Live/Offline. Let SimPlanner request and build the world here.
         bool started = live ? planner.startLive(pl) : planner.startOffline(pl);
         if (!started) Notification::create("Auto Pathing Tool: cannot start here", NotificationIcon::Error)->show();
     }
