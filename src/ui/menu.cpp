@@ -787,7 +787,14 @@ namespace ap::ui {
                         break;
                     }
                     closeAll();
+#ifdef GEODE_IS_IOS
+                    geode::queueInMainThread([] {
+                        resumeLevel();
+                        actions::play();
+                    });
+#else
                     geode::queueInMainThread([] { actions::play(); });
+#endif
                     break;
                 }
                 default:
@@ -799,12 +806,18 @@ namespace ap::ui {
             // iOS touch actions, replacing the keyboard-only Live / Offline binds.
             void onLive(CCObject*) {
                 closeAll();
-                geode::queueInMainThread([] { actions::solve(true); });
+                geode::queueInMainThread([] {
+                    resumeLevel();
+                    actions::solve(true);
+                });
             }
 
             void onOffline(CCObject*) {
                 closeAll();
-                geode::queueInMainThread([] { actions::solve(false); });
+                geode::queueInMainThread([] {
+                    resumeLevel();
+                    actions::solve(false);
+                });
             }
 #endif
 
