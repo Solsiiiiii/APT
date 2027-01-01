@@ -86,6 +86,17 @@ namespace {
 
     // copies scale and rotation to the nodes of gameplay objects after every step
     void resyncGameplayObjects(GJBaseGameLayer* layer) {
+#ifdef GEODE_IS_IOS
+        // Use the 2.2091 iOS bindings instead of Windows object-layout offsets.
+        for (GameObject* obj : layer->m_areaObjects) {
+            if (gameplayObject(obj)) {
+                obj->setRRotation(0.f);
+                obj->setRScale(1.f);
+            }
+        }
+        // The transform-command stamp is not exposed by the iOS bindings.
+        // Skip this visual-only scale resync rather than reading an unknown offset.
+#else
         auto const base = reinterpret_cast<uintptr_t>(layer);
         int const count = *reinterpret_cast<int const*>(base + ap::offsets::kLayerAreaObjectCount);
         if (count > 0) {
@@ -105,6 +116,7 @@ namespace {
                 commandIndex)
                 obj->setRScale(1.f);
         }
+#endif
     }
 
     // updates the status line and the drawn path, called every frame
