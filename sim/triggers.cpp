@@ -4,6 +4,88 @@
 
 #include "triggers_internal.hpp"
 
+// Single definitions for simulator thread-local state. Keeping these out of
+// the shared header avoids duplicate TLS initialization symbols with Apple's linker.
+namespace ap::sim::trigger_impl {
+    thread_local int tl_dynDep = 0;
+    thread_local bool tl_canon = false;
+    thread_local bool tl_canonRead = false;
+    thread_local bool tl_pHit = false;
+    thread_local bool tl_memoComp = false;
+    thread_local bool tl_undoOn = false;
+    thread_local bool tl_areaRecOn = false;
+    thread_local std::vector<AreaRead> tl_areaReads;
+    thread_local std::vector<int> const* tl_fyExcl = nullptr;
+    thread_local unsigned tl_fyGen = 0;
+    thread_local bool tl_fyHit = false;
+    thread_local long tl_fySite[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    thread_local unsigned tl_itemDelta = 0;
+    thread_local bool tl_sideEffect = false;
+    thread_local RemapOverride tl_remap;
+    thread_local WKey tl_physWorld;
+    thread_local std::unordered_map<int, std::vector<int>> tl_physOfGroup;
+    thread_local std::vector<std::vector<int> const*> tl_physDense;
+    thread_local WKey tl_spWorld;
+    thread_local std::unordered_map<int, GroupSpatial> tl_spatial;
+    thread_local WKey tl_sgWorld;
+    thread_local std::unordered_map<int, std::vector<int>> tl_sortedGroup;
+    thread_local std::unordered_map<int, std::vector<int>> tl_sortedTracked;
+    thread_local WKey tl_stWorld;
+    thread_local std::vector<std::pair<double, double>> tl_dmVal;
+    thread_local std::vector<float> tl_drVal;
+    thread_local Journal const* tl_undoJr = nullptr;
+    thread_local int tl_jrPos = 0;
+    thread_local std::vector<AdvKey> const* tl_advKeys = nullptr;
+    thread_local Journal* tl_jr = nullptr;
+    thread_local bool tl_jrImm = false;
+    thread_local bool tl_inPend = false;
+    thread_local bool tl_spRec = false;
+    thread_local std::vector<std::pair<uint64_t, bool>> tl_spTests;
+    thread_local DynIndex tl_dynIndex;
+    thread_local int tl_dynIndexOn = 0;
+    thread_local AreaWork tl_areaWork;
+    thread_local std::vector<uint64_t> tl_spBefore;
+    thread_local std::vector<uint64_t> tl_spAfter;
+    thread_local std::vector<uint64_t> tl_spSelf;
+    thread_local bool tl_spSelfOn = false;
+    thread_local unsigned tl_spRepeatBase = 0;
+    thread_local std::vector<MemoEntry> tl_memo;
+    thread_local std::vector<uint64_t> tl_memoKeys;
+    thread_local std::shared_ptr<Journal const> tl_commitJr;
+    thread_local std::vector<MemoEntry> tl_memo2;
+    thread_local std::vector<uint64_t> tl_memo2Keys;
+    thread_local int tl_memoLevels = 0;
+    thread_local int tl_memoTick = -1;
+    thread_local WKey tl_memoWorld;
+    thread_local long tl_memoHits = 0;
+    thread_local long tl_memoMiss = 0;
+    thread_local long tl_hashes = 0;
+    thread_local long tl_dbg[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    thread_local MemoIndex tl_memoIdx;
+    thread_local MemoIndex tl_memo2Idx;
+    thread_local TrigState const* tl_spCheck = nullptr;
+    thread_local Game* tl_applyGame = nullptr;
+    thread_local int tl_mwLook = 0;
+    thread_local int tl_mwHits = 0;
+    thread_local int tl_mBypass = 0;
+    thread_local unsigned tl_memoEpoch = 0;
+    thread_local std::shared_ptr<TrigDyn> tl_dBefore;
+    thread_local long tl_commitFail[4] = {0, 0, 0, 0};
+    thread_local std::vector<MoSwap> tl_moSwap;
+    thread_local size_t tl_moSwapNext = 0;
+    thread_local int tl_advSel = 0;
+    thread_local bool tl_newPath = false;
+    thread_local Game* tl_jrGame = nullptr;
+    thread_local double tl_jrDt = 0;
+    thread_local std::unordered_map<uint64_t, PHit> tl_pHitUntil;
+    thread_local long tl_pStat[6] = {0, 0, 0, 0, 0, 0};
+    thread_local std::vector<EaseBuf> tl_easeBufs;
+    thread_local BlkPass tl_blkPass;
+    thread_local BlkPass tl_blkScratch;
+    thread_local uint64_t tl_blkPassLast = 0;
+    thread_local WKey tl_blkPassLastW;
+}
+
 namespace ap::sim {
     namespace trigger_impl {
         // bounce curve (GameToolbox::bounceTime)
