@@ -314,7 +314,117 @@ namespace ap {
         stop();
         m_layer = pl;
         m_hasWorld = false;
+        m_world.reset();
+        m_optGroups.clear();
+        m_optSync = false;
         if (!pl) return;
+
+#ifdef GEODE_IS_IOS
+        // Exporting every object and building the simulator indexes inside
+        // PlayLayer::setupHasCompleted blocks the game thread. Defer the
+        // live-object snapshot until the level has returned to the main loop,
+        // then run the CPU-only World indexing/trigger analysis on a worker.
+        Engine::s_simResetDraws = -1;
+        Engine::s_simResetTotalTime = 0.0;
+        setStatus("Auto Pathing Tool: preparing level data...");
+        Loader::get()->queueInMainThread([this, pl] {
+            if (m_layer != pl || PlayLayer::get() != pl) return;
+
+            auto const start = std::chrono::steady_clock::now();
+            std::shared_ptr<sim::World> world;
+            try {
+                world = std::make_shared<sim::World>(buildWorld(pl, false));
+            } catch (std::exception const& e) {
+                Log::printf("iOS world export failed: {}", e.what());
+                setStatus("Auto Pathing Tool: level export failed.");
+                return;
+            } catch (...) {
+                Log::print("iOS world export failed with an unknown exception.");
+                setStatus("Auto Pathing Tool: level export failed.");
+                return;
+            }
+
+            world->camUnk322a = false;
+            world->startLastMaxPortalY = pl->m_gameState.m_maxPortalY;
+            world->tpRngKnown = false;
+            m_world = world;
+
+            {
+                std::lock_guard<std::mutex> lock(m_startMx);
+                m_haveStart = false;
+                if (pl->m_player1 && !pl->m_isPracticeMode) {
+                    auto const pos = pl->m_player1->getPosition();
+                    if (pos.x >= -100.f && pos.x <= world->length && pos.y >= 0.f &&
+                        pos.y <= std::max(3000.f, world->maxGameplayY + 300.f)) {
+                        m_startX = pos.x;
+                        m_startY = pos.y;
+                        m_haveStart = true;
+                    }
+                }
+                m_p1l = {};
+                m_p2l = {};
+                if (pl->m_player1) readLeft(pl->m_player1, m_p1l);
+                if (pl->m_player2) readLeft(pl->m_player2, m_p2l);
+                if (pl->m_player1) {
+                    auto const pos = pl->m_player1->getPosition();
+                    m_startX = pos.x;
+                    m_startY = pos.y;
+                }
+            }
+
+            std::thread([this, pl, world, start] {
+                std::string error;
+                try {
+                    processWorld(*world);
+                } catch (std::exception const& e) {
+                    error = e.what();
+                } catch (...) {
+                    error = "unknown exception";
+                }
+
+                double const buildMs =
+                        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+                Loader::get()->queueInMainThread([this, pl, world, error = std::move(error), buildMs] {
+                    if (m_layer != pl || PlayLayer::get() != pl || m_world != world) return;
+                    if (!error.empty()) {
+                        Log::printf("iOS simulator indexing failed: {}", error);
+                        m_hasWorld = false;
+                        setStatus("Auto Pathing Tool: simulator indexing failed.");
+                        return;
+                    }
+
+                    finalizeWorld(pl, *world);
+                    world->useModFrames(sim::kModCadence);
+                    m_optGroups = world->kfOptGroups;
+                    m_optSync = !m_optGroups.empty();
+                    m_hasWorld = !world->objs.empty();
+
+                    Log::printf(
+                            "simulator: iOS world ready, {} objects, {:.1f} ms (length {:.0f}, start {:.1f},{:.1f}, maxY {:.0f})",
+                            world->objs.size(), buildMs, world->length, world->startX, world->startY,
+                            world->maxGameplayY);
+                    size_t triggerCount = 0;
+                    size_t positionalCount = 0;
+                    for (auto const& obj : world->objs)
+                        if (obj.cls == 1 && obj.trigger) ++triggerCount;
+                    for (auto const& entry : world->spawnLists) positionalCount += entry.second.size();
+                    Log::printf(
+                            "triggers: simulated ({} triggers, {} positional, {} groups, {} dynamic collision blocks)",
+                            triggerCount, positionalCount, world->maxGroup, world->dynamicBlocks.size());
+                    for (auto const& text : world->unsupported)
+                        Log::printf("triggers: not simulated (ignored) - {}", text);
+                    for (auto const& text : world->cameraUnsupported)
+                        Log::printf("triggers: camera not simulated (ignored) - {}", text);
+                    for (auto const& text : world->approximations)
+                        Log::printf("triggers: approximation - {}", text);
+                    m_hasWorld = !world->objs.empty();
+                    setStatus(m_hasWorld ? "Auto Pathing Tool: level data ready." :
+                                           "Auto Pathing Tool: this level could not be loaded into the simulator.");
+                });
+            }).detach();
+        });
+        return;
+#else
         auto start = std::chrono::steady_clock::now();
         m_world = std::make_shared<sim::World>(buildWorld(pl));
         size_t const kfOptGroups = m_world->kfOptGroups.size();
@@ -323,14 +433,8 @@ namespace ap {
         m_world->useModFrames(sim::kModCadence);
         m_world->camUnk322a = false;
         m_world->startLastMaxPortalY = pl->m_gameState.m_maxPortalY;
-#ifdef GEODE_IS_IOS
-        // The iOS bindings do not expose the game's second (teleport) RNG state.
-        // Keep it unknown so the simulator uses its conservative multi-target fallback.
-        m_world->tpRngKnown = false;
-#else
         m_world->tpRngKnown = true;
         m_world->tpRngSeed = Engine::kTpSeed;
-#endif
         m_hasWorld = !m_world->objs.empty();
         {
             std::lock_guard<std::mutex> lock(m_startMx);
@@ -351,13 +455,6 @@ namespace ap {
         }
         int draws = -1;
         double resetTotalTime = 0.0;
-#ifndef GEODE_IS_IOS
-        // Desktop builds precompute the simulator's reset RNG alignment here.
-        // On iOS this runs synchronously from PlayLayer::setupHasCompleted
-        // (the worker is immediately joined), which can stall level startup
-        // on older devices, especially for levels with large start-position
-        // trigger loads. The live engine can derive the reset draw count from
-        // the real game state when it is first used, so keep the safe fallback.
         if (m_hasWorld) {
             std::thread([this, &draws, &resetTotalTime] {
                 sim::Game const g = freshGame();
@@ -365,11 +462,6 @@ namespace ap {
                 resetTotalTime = g.time2;
             }).join();
         }
-#else
-        if (m_hasWorld) {
-            Log::print("iOS: deferred simulator reset-RNG precomputation to avoid blocking level startup.");
-        }
-#endif
         Engine::s_simResetDraws = draws;
         Engine::s_simResetTotalTime = resetTotalTime;
         if (pl->m_player1) {
@@ -393,10 +485,12 @@ namespace ap {
             for (auto const& entry : m_world->spawnLists) positionalCount += entry.second.size();
             Log::printf("triggers: simulated ({} triggers, {} positional, {} groups, {} dynamic collision blocks)",
                         triggerCount, positionalCount, m_world->maxGroup, m_world->dynamicBlocks.size());
-            for (auto const& text : m_world->unsupported) Log::printf("triggers: not simulated (ignored) - {}", text);
+            for (auto const& text : m_world->unsupported)
+                Log::printf("triggers: not simulated (ignored) - {}", text);
             for (auto const& text : m_world->cameraUnsupported)
                 Log::printf("triggers: camera not simulated (ignored) - {}", text);
-            for (auto const& text : m_world->approximations) Log::printf("triggers: approximation - {}", text);
+            for (auto const& text : m_world->approximations)
+                Log::printf("triggers: approximation - {}", text);
             if (kfOptGroups) {
                 Log::printf(
                         "\"optimized\" moving keyframes ({} groups): moved every step (all frames \"visible\" while "
@@ -415,13 +509,8 @@ namespace ap {
                 }
                 Log::printf("settings menu: item {} ({}):{}", menu.item, menu.kind, optionsText);
             }
-            if (!m_world->ldmTouch.empty()) {
-                Log::printf(
-                        "low detail: {} object(s) tagged \"ldm\" (orb, touch trigger, pickup), never touched by the "
-                        "bot",
-                        m_world->ldmTouch.size());
-            }
         }
+#endif
     }
 
     // level left: stop everything and drop the world
