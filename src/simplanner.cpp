@@ -373,8 +373,7 @@ namespace ap {
         // Copy only a small batch of live GD objects per main-thread turn.
         // This keeps every Cocos/GameObject read on the game thread without
         // monopolizing a frame on the iPad Air 2.
-        size_t const objectCount = static_cast<size_t>(pl->m_objects->count());
-        auto nextObject = std::make_shared<size_t>(0);
+                auto nextObject = std::make_shared<size_t>(0);
         auto snapshotStep = std::make_shared<std::function<void()>>();
         *snapshotStep = [this, layerRef = geode::Ref<PlayLayer>(pl), world, nextObject,
                          snapshotStep, snapshotStart, pausedForBuild]() mutable {
@@ -423,7 +422,7 @@ namespace ap {
             }
 
             setStatus(fmt::format("Auto Pathing Tool: indexing {} level objects...", world->objs.size()));
-            std::thread([this, layerRef = geode::Ref<PlayLayer>(pl), world, snapshotMs, pausedForBuild]() mutable {
+            std::thread([this, layerRef = geode::Ref<PlayLayer>(current), world, snapshotMs, pausedForBuild]() mutable {
 #ifdef GEODE_IS_IOS
             pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0);
 #endif
