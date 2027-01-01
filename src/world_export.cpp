@@ -221,7 +221,6 @@ namespace ap {
     //copies everything the sim needs from the loaded level
     sim::World beginWorldSnapshot(PlayLayer* pl) {
         sim::World w;
-        sim::World w;
         if (!pl) return w;
         w.levelName = pl->m_level ? safeName(std::string(pl->m_level->m_levelName)) : "level";
         w.levelId = pl->m_level ? static_cast<int>(pl->m_level->m_levelID.value()) : 0;
