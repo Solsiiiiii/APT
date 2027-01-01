@@ -323,8 +323,14 @@ namespace ap {
         m_world->useModFrames(sim::kModCadence);
         m_world->camUnk322a = false;
         m_world->startLastMaxPortalY = pl->m_gameState.m_maxPortalY;
+#ifdef GEODE_IS_IOS
+        // The iOS bindings do not expose the game's second (teleport) RNG state.
+        // Keep it unknown so the simulator uses its conservative multi-target fallback.
+        m_world->tpRngKnown = false;
+#else
         m_world->tpRngKnown = true;
         m_world->tpRngSeed = Engine::kTpSeed;
+#endif
         m_hasWorld = !m_world->objs.empty();
         {
             std::lock_guard<std::mutex> lock(m_startMx);
