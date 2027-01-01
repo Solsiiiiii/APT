@@ -603,10 +603,7 @@ namespace ap {
             w.spawnRemaps.push_back(std::move(pairs));
             o.remapIdx = static_cast<int>(w.spawnRemaps.size()) - 1;
         }
-        w.areaRand.resize(2000);
-        std::memcpy(w.areaRand.data(),
-                    reinterpret_cast<void const*>(reinterpret_cast<uintptr_t>(pl) + offsets::kLayerVarianceValues),
-                    2000 * sizeof(float));
+        w.areaRand.assign(pl->m_varianceValues.begin(), pl->m_varianceValues.end());
         w.build();
         sim::analyzeTriggers(w);
         w.build();
