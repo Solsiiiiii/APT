@@ -556,6 +556,24 @@ void spawnCircle() {
 ;
 
 class $modify(APPauseLayer, PauseLayer){
+#ifdef GEODE_IS_IOS
+    // Give iPad users a touch entry point; the original menu is keyboard-only.
+    void customSetup() {
+        PauseLayer::customSetup();
+        if (!m_mainLayer) return;
+        auto* menu = CCMenu::create();
+        auto* sprite = ButtonSprite::create("APT", "goldFont.fnt", "GJ_button_01.png", .8f);
+        auto* item = CCMenuItemSpriteExtra::create(sprite, this, menu_selector(APPauseLayer::onAPT));
+        item->setID("apt-open-menu");
+        menu->addChild(item);
+        auto const size = CCDirector::sharedDirector()->getWinSize();
+        menu->setPosition({size.width - 48.f, size.height - 38.f});
+        m_mainLayer->addChild(menu, 1000);
+    }
+
+    void onAPT(CCObject*) { ap::ui::toggleMenu(); }
+#endif
+
     // going to the editor leaves the level without onQuit, so do the same cleanup here
 void goEdit(){
     if (auto* pl = PlayLayer::get()) safeRestoreJumps(pl);
