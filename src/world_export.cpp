@@ -495,9 +495,8 @@ namespace ap {
             if (o->m_hasGroupParent) data.tflags |= sim::Obj::TF_GroupParent;
             if (o->m_hasAreaParent) data.tflags |= sim::Obj::TF_AreaParent;
             data.linkedGroup = o->m_linkedGroup;
-#ifdef GEODE_IS_WINDOWS
-            data.moveOpt = *reinterpret_cast<bool const*>(reinterpret_cast<uintptr_t>(o) + offsets::kObjOptimized);
-#endif
+            // m_isDecoration2 is the 2.2091 binding for the optimized-object flag.
+            data.moveOpt = o->m_isDecoration2;
             {
                 auto* teleport = typeinfo_cast<TeleportPortalObject*>(o);
                 if (!teleport && (o->m_objectID == 3022 || o->m_objectID == 3027 || o->m_objectType == GameObjectType::TeleportPortal || o->m_objectType == GameObjectType::TeleportOrb)) {
