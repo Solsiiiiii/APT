@@ -167,8 +167,7 @@ namespace ap {
             if (!object) continue;
             auto it = g_areaRi.find(object->m_uniqueID);
             if (it != g_areaRi.end()) {
-                *reinterpret_cast<short*>(reinterpret_cast<uintptr_t>(object) + offsets::kObjVarianceIndex) =
-                        it->second;
+                object->m_varianceIndex = it->second;
             }
         }
     }
