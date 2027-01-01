@@ -11,6 +11,9 @@
 namespace ap {
 
     sim::World buildWorld(PlayLayer* pl, bool process = true);
+    sim::World beginWorldSnapshot(PlayLayer* pl);
+    void appendWorldSnapshotChunk(PlayLayer* pl, sim::World& world, size_t begin, size_t end);
+    void finishWorldSnapshot(PlayLayer* pl, sim::World& world);
     void processWorld(sim::World& world);
     void finalizeWorld(PlayLayer* pl, sim::World& world);
 
