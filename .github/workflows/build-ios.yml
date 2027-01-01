@@ -22,4 +22,15 @@ jobs:
           bindings-ref: 0458ad657dd4ff7ba5c9da85dee38c6fc82dc1ed
           build-config: Release
           use-lto: false
-          upload: true
+          upload: false
+
+      - name: Validate iOS package
+        run: python3 scripts/validate-ios-geode.py build-ios/aliaky.auto-pathing-tool.geode
+
+      - name: Upload validated iOS package
+        uses: actions/upload-artifact@v4
+        with:
+          name: geode-build-ios
+          path: build-ios/aliaky.auto-pathing-tool.geode
+          if-no-files-found: error
+          compression-level: 0
