@@ -286,7 +286,7 @@ namespace ap {
             if (!o) continue;
             if (o == pl->m_anticheatSpike) continue;
             sim::Obj data;
-            data.areaRi = *reinterpret_cast<short*>(reinterpret_cast<uintptr_t>(o) + offsets::kObjVarianceIndex);
+            data.areaRi = o->m_varianceIndex;
             data.material = o->m_objectMaterial;
             data.uid = o->m_uniqueID;
             data.id = o->m_objectID;
