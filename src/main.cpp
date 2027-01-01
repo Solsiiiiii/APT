@@ -724,6 +724,7 @@ GJEffectManager::prepareMoveActions(dt, intermediate);
 }
 ;
 
+#ifndef GEODE_IS_IOS
 class $modify(APEnhancedGameObject, EnhancedGameObject){
         // the mod resets m_totalTime each attempt, a negative animation time would crash random variant animations
         void updateSyncedAnimation(float totalTime, int frameIndex){auto const base = reinterpret_cast<uintptr_t>(this);
@@ -743,6 +744,7 @@ EnhancedGameObject::updateSyncedAnimation(totalTime, frameIndex);
 }
 }
 ;
+#endif
 
 class $modify(APFMOD, FMODAudioEngine){
     int playEffectAdvanced(std::string path, float speed, float unknown, float volume, float pitch, bool fastFourierTransform, bool reverb, int startMillis, int endMillis, int fadeIn,
