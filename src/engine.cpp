@@ -55,8 +55,8 @@ namespace ap {
         return pl ? *reinterpret_cast<uint64_t const*>(reinterpret_cast<uintptr_t>(pl) + offsets::kPlayLayerRandomSeed) : 0;
     }
 #else
-    // 0 on other platforms
-    uint64_t Engine::resetSeed(PlayLayer*) { return 0; }
+    // The 2.2091 bindings expose the seed on iOS as a normal member.
+    uint64_t Engine::resetSeed(PlayLayer* pl) { return pl ? pl->m_randomSeed : 0; }
 #endif
 
     // seed of the current attempt, written in the recordings
