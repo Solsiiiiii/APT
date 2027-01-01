@@ -48,3 +48,30 @@ jobs:
         with:
           name: Build Output
           path: ${{ steps.build.outputs.build-output }}
+  build-ios:
+    name: iOS (Geometry Dash 2.2091)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build iOS mod
+        uses: geode-sdk/build-geode-mod-docker@v1
+        with:
+          target: ios
+          sdk: 6.1.0
+          bindings: geode-sdk/bindings
+          bindings-ref: 0458ad657dd4ff7ba5c9da85dee38c6fc82dc1ed
+          build-config: Release
+          use-lto: false
+          upload: false
+
+      - name: Validate iOS package
+        run: python3 scripts/validate-ios-geode.py build-ios/aliaky.auto-pathing-tool.geode
+
+      - name: Upload validated iOS package
+        uses: actions/upload-artifact@v4
+        with:
+          name: geode-build-ios
+          path: build-ios/aliaky.auto-pathing-tool.geode
+          if-no-files-found: error
+          compression-level: 0
