@@ -658,6 +658,16 @@ namespace ap::ui {
                 m_mainLayer->addChildAtPosition(panel(204.f, 186.f), Anchor::Center, left);
                 addHeader("Pathing Tool", left + ccp(0.f, 78.f));
                 m_mainLayer->addChildAtPosition(panel(190.f, 50.f, 110), Anchor::Center, left + ccp(0.f, 41.f));
+#ifdef GEODE_IS_IOS
+                // iPad users cannot rely on a hardware keyboard: expose the two
+                // path-search actions as real touch buttons in the main menu.
+                auto* live = CCMenuItemSpriteExtra::create(
+                        wideButton("Live", "GJ_button_01.png"), this, menu_selector(MenuPopup::onLive));
+                m_buttonMenu->addChildAtPosition(live, Anchor::Center, left + ccp(-47.f, 41.f));
+                auto* offline = CCMenuItemSpriteExtra::create(
+                        wideButton("Offline", "GJ_button_01.png"), this, menu_selector(MenuPopup::onOffline));
+                m_buttonMenu->addChildAtPosition(offline, Anchor::Center, left + ccp(47.f, 41.f));
+#else
                 Action const actionsShown[] = {Action::Live, Action::Edit, Action::Offline};
                 for (int i = 0; i < 3; ++i) {
                     float const y = 56.f - 15.f * static_cast<float>(i);
@@ -671,6 +681,7 @@ namespace ap::ui {
                     line->setColor({255, 233, 194});
                     m_mainLayer->addChildAtPosition(line, Anchor::Center, left + ccp(-58.f, y));
                 }
+#endif
                 addCheck(ShowPath, "Show path", options.overlay, left + ccp(-80.f, 2.f));
                 addCheck(ShowInfo, "Show info", options.showStatus, left + ccp(-80.f, -22.f));
                 addCheck(SafeMode, "Safe mode", options.safeMode, left + ccp(-80.f, -46.f));
@@ -783,6 +794,19 @@ namespace ap::ui {
                     break;
                 }
             }
+
+#ifdef GEODE_IS_IOS
+            // iOS touch actions, replacing the keyboard-only Live / Offline binds.
+            void onLive(CCObject*) {
+                closeAll();
+                geode::queueInMainThread([] { actions::solve(true); });
+            }
+
+            void onOffline(CCObject*) {
+                closeAll();
+                geode::queueInMainThread([] { actions::solve(false); });
+            }
+#endif
 
             // opens the macros list
             void onLoad(CCObject*) {
