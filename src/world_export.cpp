@@ -219,7 +219,8 @@ namespace ap {
     }
 
     //copies everything the sim needs from the loaded level
-    sim::World buildWorld(PlayLayer* pl, bool process) {
+    sim::World beginWorldSnapshot(PlayLayer* pl) {
+        sim::World w;
         sim::World w;
         if (!pl) return w;
         w.levelName = pl->m_level ? safeName(std::string(pl->m_level->m_levelName)) : "level";
@@ -289,10 +290,16 @@ namespace ap {
             w.startY = pos.y;
             exportStartPos(pl, startSettings, w);
         }
-        if (!pl->m_objects) return w;
-        std::vector<ExtWant> extWant;
-        w.objs.reserve(static_cast<size_t>(pl->m_objects->count()));
-        for (auto* o : CCArrayExt<GameObject*>(pl->m_objects)) {
+
+        return w;
+    }
+
+    void appendWorldSnapshotChunk(PlayLayer* pl, sim::World& w, size_t begin, size_t end) {
+        if (!pl || !pl->m_objects) return;
+        end = std::min(end, static_cast<size_t>(pl->m_objects->count()));
+        for (size_t objectIndex = begin; objectIndex < end; ++objectIndex) {
+            auto* o = static_cast<GameObject*>(pl->m_objects->objectAtIndex(static_cast<unsigned int>(objectIndex)));
+
             if (!o) continue;
             if (o == pl->m_anticheatSpike) continue;
             sim::Obj data;
@@ -570,16 +577,22 @@ namespace ap {
             data.secOuter = o->m_outerSectionIndex;
             data.secMiddle = o->m_middleSectionIndex;
             data.secInner = o->m_innerSectionIndex;
-            if (sim::wantsExtProps(data.id)) {
-                extWant.push_back(ExtWant{w.objs.size(), data.id, data.startX, data.startY});
-            }
-            if (data.id == sim::ObjId::Text) {
+if (data.id == sim::ObjId::Text) {
                 std::string text = std::string(static_cast<TextGameObject*>(o)->m_text);
                 if (!text.empty() && text.size() <= 200) {
                     w.texts.emplace_back(static_cast<int>(w.objs.size()), std::move(text));
                 }
             }
             w.objs.push_back(std::move(data));
+        }
+    }
+
+    void finishWorldSnapshot(PlayLayer* pl, sim::World& w) {
+        std::vector<ExtWant> extWant;
+        extWant.reserve(w.objs.size());
+        for (size_t i = 0; i < w.objs.size(); ++i) {
+            auto const& o = w.objs[i];
+            if (sim::wantsExtProps(o.id)) extWant.push_back(ExtWant{i, o.id, o.startX, o.startY});
         }
         fillExtProps(pl, w, extWant);
         w.hasTriggerData = true;
@@ -613,6 +626,14 @@ namespace ap {
             o.remapIdx = static_cast<int>(w.spawnRemaps.size()) - 1;
         }
         w.areaRand.assign(pl->m_varianceValues.begin(), pl->m_varianceValues.end());
+    }
+
+    sim::World buildWorld(PlayLayer* pl, bool process) {
+        sim::World w = beginWorldSnapshot(pl);
+        if (!pl || !pl->m_objects) return w;
+        w.objs.reserve(static_cast<size_t>(pl->m_objects->count()));
+        appendWorldSnapshotChunk(pl, w, 0, static_cast<size_t>(pl->m_objects->count()));
+        finishWorldSnapshot(pl, w);
         if (process) {
             w.build();
             sim::analyzeTriggers(w);
