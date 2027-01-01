@@ -337,7 +337,7 @@ namespace ap {
         Engine::s_simResetDraws = -1;
         Engine::s_simResetTotalTime = 0.0;
         setStatus("Auto Pathing Tool: preparing level data...");
-        bool const pausedForBuild = !pl->m_isPaused;
+        bool pausedForBuild = !pl->m_isPaused;
         if (pausedForBuild) pl->pauseGame(false);
 
         // Cocos2d and Geometry Dash object APIs must only be read on the
@@ -360,8 +360,14 @@ namespace ap {
         double const snapshotMs =
             std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - snapshotStart).count();
 
+        // The expensive indexing phase uses only detached simulator data.
+        // Resume the actual game now instead of keeping the whole level paused
+        // until the worker finishes. This prevents long trigger analysis from
+        // looking like a frozen game on older iOS devices.
+        if (pausedForBuild && pl->m_isPaused) pl->resume();
+        pausedForBuild = false;
+
         if (!error.empty() || !world) {
-            if (pausedForBuild && pl->m_isPaused) pl->resume();
             m_iosBuildInProgress = false;
             m_iosPendingLive = false;
             m_iosPendingOffline = false;
