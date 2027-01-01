@@ -337,7 +337,11 @@ namespace ap {
         Engine::s_simResetDraws = -1;
         Engine::s_simResetTotalTime = 0.0;
         setStatus("Auto Pathing Tool: preparing level data...");
-        std::thread([this, layerRef = geode::Ref<PlayLayer>(pl)]() mutable {
+        // Freeze gameplay while the background thread reads the live object
+        // array. This keeps GameObject state stable without blocking rendering.
+        bool const pausedForExport = !pl->m_isPaused;
+        if (pausedForExport) pl->pauseGame(false);
+        std::thread([this, layerRef = geode::Ref<PlayLayer>(pl), pausedForExport]() mutable {
 #ifdef GEODE_IS_IOS
             pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0);
 #endif
@@ -363,6 +367,7 @@ namespace ap {
                 [this, layerRef = std::move(layerRef), world, error = std::move(error), buildMs]() mutable {
                     PlayLayer* const pl = layerRef.data();
                     if (m_layer != pl || PlayLayer::get() != pl) return;
+                    if (pausedForExport && pl->m_isPaused) pl->resume();
                     if (!error.empty() || !world) {
                         m_iosBuildInProgress = false;
                         m_iosPendingLive = false;
