@@ -209,7 +209,7 @@ namespace ap {
     }
 
     //copies everything the sim needs from the loaded level
-    sim::World buildWorld(PlayLayer* pl) {
+    sim::World buildWorld(PlayLayer* pl, bool process) {
         sim::World w;
         if (!pl) return w;
         w.levelName = pl->m_level ? safeName(std::string(pl->m_level->m_levelName)) : "level";
@@ -603,9 +603,27 @@ namespace ap {
             o.remapIdx = static_cast<int>(w.spawnRemaps.size()) - 1;
         }
         w.areaRand.assign(pl->m_varianceValues.begin(), pl->m_varianceValues.end());
-        w.build();
-        sim::analyzeTriggers(w);
-        w.build();
+        if (process) {
+            w.build();
+            sim::analyzeTriggers(w);
+            w.build();
+            finalizeWorld(pl, w);
+        }
+        return w;
+    }
+
+    // CPU-heavy simulator indexing/trigger analysis. It only touches the
+    // detached World data, so the iOS caller can run it away from the game thread.
+    void processWorld(sim::World& world) {
+        world.build();
+        sim::analyzeTriggers(world);
+        world.build();
+    }
+
+    // Applies the analyzed area-random mapping back to the live GD objects.
+    // This must run on the main thread after processWorld has completed.
+    void finalizeWorld(PlayLayer* pl, sim::World& w) {
+        if (!pl || !pl->m_objects) return;
         if (w.hasAreaEffects || !w.advDefs.empty()) {
             std::unordered_map<int, short> keep;
             size_t i = 0;
@@ -623,7 +641,6 @@ namespace ap {
             for (auto& o : w.objs) o.areaRi = -1;
             w.areaRand.clear();
         }
-        return w;
     }
 
     // one json line for the level, then group parents, area random values, and one line per object
