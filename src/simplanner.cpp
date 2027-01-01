@@ -324,10 +324,15 @@ namespace ap {
         if (!pl) return;
 
 #ifdef GEODE_IS_IOS
-        // Exporting every object and building the simulator indexes inside
-        // PlayLayer::setupHasCompleted blocks the game thread. Defer the
-        // live-object snapshot until the level has returned to the main loop,
-        // then run the CPU-only World indexing/trigger analysis on a worker.
+        // Do not export the entire level automatically from setupHasCompleted.
+        // On older iPads, even the live-object snapshot is expensive enough to
+        // stall level entry. Build only after the user explicitly starts APT.
+        if (!m_iosBuildRequested) {
+            setStatus("Auto Pathing Tool: level loaded. Start Live or Offline to prepare it.");
+            return;
+        }
+        m_iosBuildRequested = false;
+        m_iosBuildInProgress = true;
         Engine::s_simResetDraws = -1;
         Engine::s_simResetTotalTime = 0.0;
         setStatus("Auto Pathing Tool: preparing level data...");
@@ -339,10 +344,16 @@ namespace ap {
             try {
                 world = std::make_shared<sim::World>(buildWorld(pl, false));
             } catch (std::exception const& e) {
+                m_iosBuildInProgress = false;
+                m_iosPendingLive = false;
+                m_iosPendingOffline = false;
                 Log::printf("iOS world export failed: {}", e.what());
                 setStatus("Auto Pathing Tool: level export failed.");
                 return;
             } catch (...) {
+                m_iosBuildInProgress = false;
+                m_iosPendingLive = false;
+                m_iosPendingOffline = false;
                 Log::print("iOS world export failed with an unknown exception.");
                 setStatus("Auto Pathing Tool: level export failed.");
                 return;
@@ -395,6 +406,9 @@ namespace ap {
                 Loader::get()->queueInMainThread([this, pl, world, error = std::move(error), buildMs] {
                     if (m_layer != pl || PlayLayer::get() != pl || m_world != world) return;
                     if (!error.empty()) {
+                        m_iosBuildInProgress = false;
+                        m_iosPendingLive = false;
+                        m_iosPendingOffline = false;
                         Log::printf("iOS simulator indexing failed: {}", error);
                         m_hasWorld = false;
                         setStatus("Auto Pathing Tool: simulator indexing failed.");
@@ -426,8 +440,15 @@ namespace ap {
                     for (auto const& text : world->approximations)
                         Log::printf("triggers: approximation - {}", text);
                     m_hasWorld = !world->objs.empty();
+                    m_iosBuildInProgress = false;
+                    bool const runLive = m_iosPendingLive;
+                    bool const runOffline = m_iosPendingOffline;
+                    m_iosPendingLive = false;
+                    m_iosPendingOffline = false;
                     setStatus(m_hasWorld ? "Auto Pathing Tool: level data ready." :
                                            "Auto Pathing Tool: this level could not be loaded into the simulator.");
+                    if (m_hasWorld && runLive) startLive(pl);
+                    else if (m_hasWorld && runOffline) startOffline(pl);
                 });
             }).detach();
         });
@@ -529,6 +550,12 @@ namespace ap {
         m_layer = nullptr;
         m_hasWorld = false;
         m_world.reset();
+#ifdef GEODE_IS_IOS
+        m_iosBuildRequested = false;
+        m_iosBuildInProgress = false;
+        m_iosPendingLive = false;
+        m_iosPendingOffline = false;
+#endif
     }
 
     // cancels the search thread and waits for it
@@ -685,7 +712,23 @@ namespace ap {
 
     // starts the offline search on the whole level
     bool SimPlanner::startOffline(PlayLayer* pl) {
-        if (!pl || !m_hasWorld || !m_world) return false;
+        if (!pl) return false;
+#ifdef GEODE_IS_IOS
+        if (!m_hasWorld || !m_world) {
+            if (m_iosBuildInProgress) {
+                m_iosPendingOffline = true;
+                m_iosPendingLive = false;
+                setStatus("Auto Pathing Tool: preparing level data...");
+                return true;
+            }
+            m_iosPendingOffline = true;
+            m_iosPendingLive = false;
+            m_iosBuildRequested = true;
+            onLevelLoaded(pl);
+            return true;
+        }
+#endif
+        if (!m_hasWorld || !m_world) return false;
         stop();
         if (Engine::get().playing()) Engine::get().stopPlayback();
         m_layer = pl;
@@ -753,7 +796,23 @@ namespace ap {
 
     // starts live mode: the level restarts and plays while the search runs
     bool SimPlanner::startLive(PlayLayer* pl) {
-        if (!pl || !m_hasWorld || !m_world) return false;
+        if (!pl) return false;
+#ifdef GEODE_IS_IOS
+        if (!m_hasWorld || !m_world) {
+            if (m_iosBuildInProgress) {
+                m_iosPendingLive = true;
+                m_iosPendingOffline = false;
+                setStatus("Auto Pathing Tool: preparing level data...");
+                return true;
+            }
+            m_iosPendingLive = true;
+            m_iosPendingOffline = false;
+            m_iosBuildRequested = true;
+            onLevelLoaded(pl);
+            return true;
+        }
+#endif
+        if (!m_hasWorld || !m_world) return false;
         stop();
         if (Engine::get().playing()) Engine::get().stopPlayback();
         m_layer = pl;
