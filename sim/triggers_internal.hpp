@@ -31,20 +31,20 @@ namespace ap::sim::trigger_impl {
     // what a stage of a split function tells its caller: go on, or return now
     enum class Flow { Next, Continue, Break, Return };
 
-    inline thread_local int tl_dynDep = 0;
+    extern thread_local int tl_dynDep;
 
     // raises the dependency level
     inline void dynDep(int level) {
         if (tl_dynDep < level) tl_dynDep = level;
     }
 
-    inline thread_local bool tl_canon = false;
+    extern thread_local bool tl_canon;
 
-    inline thread_local bool tl_canonRead = false;
+    extern thread_local bool tl_canonRead;
 
-    inline thread_local bool tl_pHit = false;
+    extern thread_local bool tl_pHit;
 
-    inline thread_local bool tl_memoComp = false;
+    extern thread_local bool tl_memoComp;
 
     // bit i of a bit array stored in 64 bit words
     inline bool bitOf(std::vector<uint64_t> const& bits, int i) {
@@ -87,7 +87,7 @@ namespace ap::sim::trigger_impl {
 
     GroupOff const* undoLookup(short gr, bool& hit);
 
-    inline thread_local bool tl_undoOn = false;
+    extern thread_local bool tl_undoOn;
 
     struct AreaRead {
         int idx;
@@ -95,9 +95,9 @@ namespace ap::sim::trigger_impl {
         AreaOff off;
     };
 
-    inline thread_local bool tl_areaRecOn = false;
+    extern thread_local bool tl_areaRecOn;
 
-    inline thread_local std::vector<AreaRead> tl_areaReads;
+    extern thread_local std::vector<AreaRead> tl_areaReads;
 
     // starts or stops recording the area offsets read
     inline void areaRecord(bool on) {
@@ -122,13 +122,13 @@ namespace ap::sim::trigger_impl {
         return g.trig.r().M().groupOff.find(group);
     }
 
-    inline thread_local std::vector<int> const* tl_fyExcl = nullptr;
+    extern thread_local std::vector<int> const* tl_fyExcl;
 
-    inline thread_local unsigned tl_fyGen = 0;
+    extern thread_local unsigned tl_fyGen;
 
-    inline thread_local bool tl_fyHit = false;
+    extern thread_local bool tl_fyHit;
 
-    inline thread_local long tl_fySite[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    extern thread_local long tl_fySite[8];
 
     // flags the computation if it touches an excluded object, counts it per call site
     inline void fyCheck(int idx, int site = 0) {
@@ -138,9 +138,9 @@ namespace ap::sim::trigger_impl {
         }
     }
 
-    inline thread_local unsigned tl_itemDelta = 0;
+    extern thread_local unsigned tl_itemDelta;
 
-    inline thread_local bool tl_sideEffect = false;
+    extern thread_local bool tl_sideEffect;
 
     float bounceTime(float time);
 
@@ -174,7 +174,7 @@ namespace ap::sim::trigger_impl {
         RemapKeys const* parentKeys = nullptr;
     };
 
-    inline thread_local RemapOverride tl_remap;
+    extern thread_local RemapOverride tl_remap;
 
     // object at idx, or its remapped copy while it's being triggered
     inline Obj const& objAt(Game const& g, int idx) {
@@ -195,11 +195,11 @@ namespace ap::sim::trigger_impl {
         }
     }
 
-    inline thread_local WKey tl_physWorld;
+    extern thread_local WKey tl_physWorld;
 
-    inline thread_local std::unordered_map<int, std::vector<int>> tl_physOfGroup;
+    extern thread_local std::unordered_map<int, std::vector<int>> tl_physOfGroup;
 
-    inline thread_local std::vector<std::vector<int> const*> tl_physDense;
+    extern thread_local std::vector<std::vector<int> const*> tl_physDense;
 
     std::vector<int> const& physOfGroup(World const& w, int group);
 
@@ -211,9 +211,9 @@ namespace ap::sim::trigger_impl {
         std::vector<short> groups;
     };
 
-    inline thread_local WKey tl_spWorld;
+    extern thread_local WKey tl_spWorld;
 
-    inline thread_local std::unordered_map<int, GroupSpatial> tl_spatial;
+    extern thread_local std::unordered_map<int, GroupSpatial> tl_spatial;
 
     GroupSpatial const& spatialOfGroup(World const& w, int group);
 
@@ -283,13 +283,13 @@ namespace ap::sim::trigger_impl {
 
     bool anyDynInGroup(Game const& g, int group);
 
-    inline thread_local WKey tl_sgWorld;
+    extern thread_local WKey tl_sgWorld;
 
-    inline thread_local std::unordered_map<int, std::vector<int>> tl_sortedGroup;
+    extern thread_local std::unordered_map<int, std::vector<int>> tl_sortedGroup;
 
-    inline thread_local std::unordered_map<int, std::vector<int>> tl_sortedTracked;
+    extern thread_local std::unordered_map<int, std::vector<int>> tl_sortedTracked;
 
-    inline thread_local WKey tl_stWorld;
+    extern thread_local WKey tl_stWorld;
 
     std::vector<int> const& sortedTrackedOfGroup(World const& w, int group);
 
@@ -384,13 +384,13 @@ namespace ap::sim::trigger_impl {
         std::vector<DRotA> dr;
     };
 
-    inline thread_local std::vector<std::pair<double, double>> tl_dmVal;
+    extern thread_local std::vector<std::pair<double, double>> tl_dmVal;
 
-    inline thread_local std::vector<float> tl_drVal;
+    extern thread_local std::vector<float> tl_drVal;
 
-    inline thread_local Journal const* tl_undoJr = nullptr;
+    extern thread_local Journal const* tl_undoJr;
 
-    inline thread_local int tl_jrPos = 0;
+    extern thread_local int tl_jrPos;
 
     GroupOff const* undoFind(short gr, bool& hit);
 
@@ -398,11 +398,11 @@ namespace ap::sim::trigger_impl {
 
     GroupOff const* undoFind(short gr, bool& hit);
 
-    inline thread_local std::vector<AdvKey> const* tl_advKeys = nullptr;
+    extern thread_local std::vector<AdvKey> const* tl_advKeys;
 
-    inline thread_local Journal* tl_jr = nullptr;
+    extern thread_local Journal* tl_jr;
 
-    inline thread_local bool tl_jrImm = false;
+    extern thread_local bool tl_jrImm;
 
     void jrExec(JOp const& o);
 
@@ -412,7 +412,7 @@ namespace ap::sim::trigger_impl {
         if (tl_jrImm) jrExec(tl_jr->ops.back());
     }
 
-    inline thread_local bool tl_inPend = false;
+    extern thread_local bool tl_inPend;
 
     // m_lastPosition of an own entry, updated once per tick
     inline void stampLast(Game& g, ObjDyn& d) {
@@ -464,9 +464,9 @@ namespace ap::sim::trigger_impl {
 
     void spawnObjectsInOrder(Game& g, std::vector<int> const& objs, double delay, int uid, int control, RemapKeys const* keys);
 
-    inline thread_local bool tl_spRec = false;
+    extern thread_local bool tl_spRec;
 
-    inline thread_local std::vector<std::pair<uint64_t, bool>> tl_spTests;
+    extern thread_local std::vector<std::pair<uint64_t, bool>> tl_spTests;
 
     void spawnGroupLayer(Game& g, int group, bool ordered, double delay, int uid, int control, RemapKeys const* keys);
 
@@ -749,9 +749,9 @@ namespace ap::sim::trigger_impl {
         std::vector<int32_t> pos;
     };
 
-    inline thread_local DynIndex tl_dynIndex;
+    extern thread_local DynIndex tl_dynIndex;
 
-    inline thread_local int tl_dynIndexOn = 0;
+    extern thread_local int tl_dynIndexOn;
 
     // finds an object's own entry through the direct index
     inline ObjDyn const* dynIndexed(TrigDyn const& d, int idx, size_t nObjs) {
@@ -840,7 +840,7 @@ namespace ap::sim::trigger_impl {
         }
     };
 
-    inline thread_local AreaWork tl_areaWork;
+    extern thread_local AreaWork tl_areaWork;
 
     // area offset of an object, wherever it's stored
     inline AreaOff const* areaOffFind(Game const& g, int idx) {
@@ -983,16 +983,16 @@ namespace ap::sim::trigger_impl {
         unsigned spawnRepeats = 0;
     };
 
-    inline thread_local std::vector<uint64_t> tl_spBefore;
+    extern thread_local std::vector<uint64_t> tl_spBefore;
 
-    inline thread_local std::vector<uint64_t> tl_spAfter;
+    extern thread_local std::vector<uint64_t> tl_spAfter;
 
-    inline thread_local std::vector<uint64_t> tl_spSelf;
+    extern thread_local std::vector<uint64_t> tl_spSelf;
 
     // before a memoized computation: saves the spawned groups and starts recording the spawn tests
-    inline thread_local bool tl_spSelfOn = false;
+    extern thread_local bool tl_spSelfOn;
 
-    inline thread_local unsigned tl_spRepeatBase = 0;
+    extern thread_local unsigned tl_spRepeatBase;
 
     inline void spawnMark(TrigState const& trig, bool selfOn = false) {
         tl_spRepeatBase = trig.spawnRepeats;
@@ -1003,29 +1003,29 @@ namespace ap::sim::trigger_impl {
         tl_spRec = true;
     }
 
-    inline thread_local std::vector<MemoEntry> tl_memo;
+    extern thread_local std::vector<MemoEntry> tl_memo;
 
-    inline thread_local std::vector<uint64_t> tl_memoKeys;
+    extern thread_local std::vector<uint64_t> tl_memoKeys;
 
-    inline thread_local std::shared_ptr<Journal const> tl_commitJr;
+    extern thread_local std::shared_ptr<Journal const> tl_commitJr;
 
-    inline thread_local std::vector<MemoEntry> tl_memo2;
+    extern thread_local std::vector<MemoEntry> tl_memo2;
 
-    inline thread_local std::vector<uint64_t> tl_memo2Keys;
+    extern thread_local std::vector<uint64_t> tl_memo2Keys;
 
-    inline thread_local int tl_memoLevels = 0;
+    extern thread_local int tl_memoLevels;
 
-    inline thread_local int tl_memoTick = -1;
+    extern thread_local int tl_memoTick;
 
-    inline thread_local WKey tl_memoWorld;
+    extern thread_local WKey tl_memoWorld;
 
-    inline thread_local long tl_memoHits = 0;
+    extern thread_local long tl_memoHits;
 
-    inline thread_local long tl_memoMiss = 0;
+    extern thread_local long tl_memoMiss;
 
-    inline thread_local long tl_hashes = 0;
+    extern thread_local long tl_hashes;
 
-    inline thread_local long tl_dbg[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    extern thread_local long tl_dbg[8];
 
     struct MemoIndex {
         static constexpr int kBits = 10;
@@ -1059,9 +1059,9 @@ namespace ap::sim::trigger_impl {
         }
     };
 
-    inline thread_local MemoIndex tl_memoIdx;
+    extern thread_local MemoIndex tl_memoIdx;
 
-    inline thread_local MemoIndex tl_memo2Idx;
+    extern thread_local MemoIndex tl_memo2Idx;
 
     // clears the memo of this thread on a new tick or world
     inline void memoTick(Game const& g) {
@@ -1078,7 +1078,7 @@ namespace ap::sim::trigger_impl {
         }
     }
 
-    inline thread_local TrigState const* tl_spCheck = nullptr;
+    extern thread_local TrigState const* tl_spCheck;
 
     // returns the area offset of an object, nullptr when there is none
     inline AreaOff const* areaOffEffective(TrigState const& T, int idx) {
@@ -1176,19 +1176,19 @@ namespace ap::sim::trigger_impl {
         return nullptr;
     }
 
-    inline thread_local Game* tl_applyGame = nullptr;
+    extern thread_local Game* tl_applyGame;
 
     void applyDynW(TrigState& trig, std::vector<std::pair<int, ObjDyn>> const& writes);
 
     bool dynDiff(TrigDyn const& a, TrigDyn const& b, std::vector<std::pair<int, ObjDyn>>& out);
 
-    inline thread_local int tl_mwLook = 0;
+    extern thread_local int tl_mwLook;
 
-    inline thread_local int tl_mwHits = 0;
+    extern thread_local int tl_mwHits;
 
-    inline thread_local int tl_mBypass = 0;
+    extern thread_local int tl_mBypass;
 
-    inline thread_local unsigned tl_memoEpoch = 0;
+    extern thread_local unsigned tl_memoEpoch;
 
     inline std::atomic<unsigned> g_memoEpoch{1};
 
@@ -1244,9 +1244,9 @@ namespace ap::sim::trigger_impl {
         return entry;
     }
 
-    inline thread_local std::shared_ptr<TrigDyn> tl_dBefore;
+    extern thread_local std::shared_ptr<TrigDyn> tl_dBefore;
 
-    inline thread_local long tl_commitFail[4] = {0, 0, 0, 0};
+    extern thread_local long tl_commitFail[4];
 
     // stores the result of the computation just done, keyed by its observed dyn dependency
     inline void memoCommit(uint64_t key, TrigState const& trig, uint64_t keysBefore,
@@ -1343,9 +1343,9 @@ namespace ap::sim::trigger_impl {
         std::shared_ptr<TrigHeavy> to;
     };
 
-    inline thread_local std::vector<MoSwap> tl_moSwap;
+    extern thread_local std::vector<MoSwap> tl_moSwap;
 
-    inline thread_local size_t tl_moSwapNext = 0;
+    extern thread_local size_t tl_moSwapNext;
 
     // memo lookup for the motion step: only takes the motion part of the result
     inline MemoEntry const* motionLookup(TrigState& trig, uint64_t key) {
@@ -1409,7 +1409,7 @@ namespace ap::sim::trigger_impl {
 
     void pruneDyn(Game& g);
 
-    inline thread_local int tl_advSel = 0;
+    extern thread_local int tl_advSel;
 
     // true if the instance belongs to the player part (depends on each simulated player)
     inline bool advIsP(Game const& g, AdvInst const& I) {
@@ -1491,7 +1491,7 @@ namespace ap::sim::trigger_impl {
         g.trig.playerDy = dy;
     }
 
-    inline thread_local bool tl_newPath = false;
+    extern thread_local bool tl_newPath;
 
     struct Aff {
         float a, b, c, d, tx, ty;
@@ -1557,9 +1557,9 @@ namespace ap::sim::trigger_impl {
 
     void phaseB(Game& g, Journal const& jr, double dtSec);
 
-    inline thread_local Game* tl_jrGame = nullptr;
+    extern thread_local Game* tl_jrGame;
 
-    inline thread_local double tl_jrDt = 0;
+    extern thread_local double tl_jrDt;
 
     void jrExec(JOp const& o);
 
@@ -1567,9 +1567,9 @@ namespace ap::sim::trigger_impl {
         int at = 0, until = 0, wait = 0;
     };
 
-    inline thread_local std::unordered_map<uint64_t, PHit> tl_pHitUntil;
+    extern thread_local std::unordered_map<uint64_t, PHit> tl_pHitUntil;
 
-    inline thread_local long tl_pStat[6] = {0, 0, 0, 0, 0, 0};
+    extern thread_local long tl_pStat[6];
 
     inline std::atomic<long> g_pStatAll[2] = {0, 0};
 
@@ -1579,7 +1579,7 @@ namespace ap::sim::trigger_impl {
         float t[102];
     };
 
-    inline thread_local std::vector<EaseBuf> tl_easeBufs;
+    extern thread_local std::vector<EaseBuf> tl_easeBufs;
 
     float areaEase(float v, int type, float rate);
 
@@ -1661,13 +1661,13 @@ namespace ap::sim::trigger_impl {
         std::vector<Blk> blocks;
     };
 
-    inline thread_local BlkPass tl_blkPass;
+    extern thread_local BlkPass tl_blkPass;
 
-    inline thread_local BlkPass tl_blkScratch;
+    extern thread_local BlkPass tl_blkScratch;
 
-    inline thread_local uint64_t tl_blkPassLast = 0;
+    extern thread_local uint64_t tl_blkPassLast;
 
-    inline thread_local WKey tl_blkPassLastW;
+    extern thread_local WKey tl_blkPassLastW;
 
     uint64_t blkPassKey(Game const& g);
 
